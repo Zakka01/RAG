@@ -22,10 +22,10 @@ class MinimalSearchResults(BaseModel):
     question: str
     retrieved_sources: list[MinimalSource]
 
+
 class StudentSearchResults(BaseModel):
     search_results: list[MinimalSearchResults]
     k: int
-
 
 
 
@@ -37,6 +37,16 @@ class UnansweredQuestion(BaseModel):
 class AnsweredQuestion(UnansweredQuestion):
     sources: list[MinimalSource]
     answer: str
+
+
+class MinimalAnswer(MinimalSearchResults):
+    answer: str
+
+
+class StudentSearchResultsAndAnswer(BaseModel):
+    search_results: list[MinimalAnswer]
+    k: int
+
 
 class RagDataset(BaseModel):
     rag_questions: list[AnsweredQuestion | UnansweredQuestion]

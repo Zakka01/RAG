@@ -15,7 +15,7 @@ clean:
 	find . -type f -name "*.pyc" -delete
 
 	find data/processed -type f -name "*.json" -delete
-	find data/output/search_results/* -type f -name "*.json" -delete
+	find data/output -mindepth 1 -delete
 
 lint:
 	flake8 .

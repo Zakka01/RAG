@@ -1,23 +1,19 @@
-import textwrap
+import textwrap, os, json
+from src.models.config import MinimalAnswer, StudentSearchResultsAndAnswer
+
+
+
 
 class SingleQueryAnswer:
 
-    def __init__(
-        self,
-        query: str,
-        k: int,
-        llm_pipe,
-        search_results: list[dict]
-    ):
-        self.query = query
+    def __init__(self, k: int, llm_pipe):
         self.k = k
         self.llm_pipe = llm_pipe
-        self.search_results = search_results
 
 
-    def get_chunks(self) -> list[dict]:
+    def get_chunks(self, search_results) -> list[dict]:
         sources = []
-        for result in self.search_results:
+        for result in search_results:
             try:
                 with open(result["file_path"], "r", encoding="utf-8") as f:
                     content = f.read()
@@ -26,22 +22,19 @@ class SingleQueryAnswer:
                 continue
             sources.append({
                 "file": result["file_path"],
-                "text": content[result["first_character_index"]:
-                                result["last_character_index"]],
+                "text": content[result["first_character_index"]:result["last_character_index"]],
             })
         return sources
 
 
 
-    def build_prompt(self) -> str:
-        sources = self.get_chunks()
+    def build_prompt(self, query, search_results) -> str:
+        sources = self.get_chunks(search_results)
 
         context = "\n\n".join(
             f"[Source {i} | file: {src['file']}]\n{src['text']}"
             for i, src in enumerate(sources, start=1)
         )
-
-        print(context)
 
         NO_ANSWER = "I don't know based on the provided sources."
         SYSTEM = textwrap.dedent(f"""\
@@ -56,7 +49,7 @@ class SingleQueryAnswer:
         messages = [
             {"role": "system", "content": SYSTEM},
             {"role": "user",
-            "content": f"Code excerpts:\n{context}\n\nQuestion: {self.query}"},
+            "content": f"Code excerpts:\n{context}\n\nQuestion: {query}"},
         ]
 
         return self.llm_pipe.tokenizer.apply_chat_template(
@@ -68,18 +61,18 @@ class SingleQueryAnswer:
 
 
 
-    def generate_answer(self, max_new_tokens: int = 256) -> str:
+    def generate_answer(self, query: str, search_results: list, max_new_tokens: int = 256) -> str:
 
-        if not self.query.strip():
+        if not query.strip():
             return "Please provide a question."
 
-        if not self.search_results:
+        if not search_results:
             return "I cannot determine this from the provided code."
 
         if max_new_tokens < 1:
             raise ValueError("max_new_tokens must be positive.")
 
-        prompt = self.build_prompt()
+        prompt = self.build_prompt(query, search_results)
 
         output = self.llm_pipe(
             prompt,
@@ -88,5 +81,66 @@ class SingleQueryAnswer:
             return_full_text=False,
         )
 
-        print("LLM Response: ", output[0]["generated_text"].strip())
+        # print("LLM Response: ", output[0]["generated_text"].strip())
         return output[0]["generated_text"].strip()
+
+
+
+
+class DatasetAnswer:
+
+    def __init__(self, student_search_results_path, search_results: list, k: int, llm,  save_directory: str):
+        self.student_search_results_path = student_search_results_path
+        self.search_results = search_results
+        self.save_directory = save_directory
+        self.llm = llm
+        self.k = k
+
+
+    def save_answers(self, validated_answers: StudentSearchResultsAndAnswer):
+        clean_validated_answers = validated_answers.model_dump()
+        try:
+            os.makedirs(self.save_directory, exist_ok=True)
+            file_name = os.path.basename(self.student_search_results_path)
+            file_path = os.path.join(self.save_directory, file_name)
+
+            with open(file_path, "w") as f:
+                json.dump(clean_validated_answers, f, indent=2)
+            print(f"Result Saved to {file_path}")
+
+        except Exception as e:
+            print(f"ERROR: Issue while saving data to {file_path}. {e}")
+        
+
+
+
+
+    def simulate(self):
+        answer_engine = SingleQueryAnswer(0, self.llm)
+        answer_results = []
+
+        for result in self.search_results:
+            question_id = result["question_id"]
+            question = result["question"]
+            retrieved_sources = result["retrieved_sources"]
+
+            response = answer_engine.generate_answer(question, retrieved_sources)
+
+            answer_results.append(
+                MinimalAnswer(
+                    question_id=question_id,
+                    question=question,
+                    retrieved_sources=retrieved_sources,
+                    answer=response
+                )
+            )
+
+        validated_answers = StudentSearchResultsAndAnswer(
+            search_results=answer_results,
+            k=self.k
+        )
+
+        self.save_answers(validated_answers)
+            
+        
+        
