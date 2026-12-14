@@ -1,10 +1,12 @@
-import json, os
+import json, time
 from src.models.config import MinimalSearchResults
 from src.indexing import IndexingPipeline
 from src.searching import Searching
 from src.searching import DatasetSearching
 from src.answering import SingleQueryAnswer
 from src.answering import DatasetAnswer
+from src.evaluating import Evaluate
+
 from transformers import pipeline as llm_pipeline
 
 
@@ -40,6 +42,8 @@ class Pipeline:
         )
 
 
+    # The RAG pipeline [index, search, answer, evaluate]
+
     def index(self, max_chunk_size: int = 2000):
         indexing = IndexingPipeline(max_chunk_size)
         indexing.simulate()
@@ -67,9 +71,27 @@ class Pipeline:
 
 
     def answer_dataset(self, student_search_results_path: str, save_directory: str):
-        llm_pipe = self.load_llm()
-        results = self.get_search_results(student_search_results_path)
-        search_results, k = results["search_results"], results["k"]
-        answering_dataset = DatasetAnswer(student_search_results_path, search_results, k, llm_pipe, save_directory)
-        answering_dataset.simulate()
         
+        start = time.perf_counter()
+        llm_pipe = self.load_llm()
+        print("Model loading:", time.perf_counter() - start)
+
+        start = time.perf_counter()
+        results = self.get_search_results(student_search_results_path)
+        print("Loading results:", time.perf_counter() - start)
+
+        start = time.perf_counter()
+        answering_dataset = DatasetAnswer(
+            student_search_results_path,
+            results["search_results"],
+            results["k"],
+            llm_pipe,
+            save_directory
+        )
+        answering_dataset.simulate()
+        print("Answering dataset:", time.perf_counter() - start)
+
+
+    def evaluate(self, student_search_results_path: str, dataset_path: str):
+        evaluate = Evaluate(student_search_results_path, dataset_path)
+        evaluate.simulate()
