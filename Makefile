@@ -1,5 +1,3 @@
-
-
 install:
 	uv sync
 
