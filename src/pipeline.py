@@ -6,6 +6,7 @@ from src.searching import DatasetSearching
 from src.answering import SingleQueryAnswer
 from src.answering import DatasetAnswer
 from src.evaluating import Evaluate
+from typing import Literal
 
 from transformers import pipeline as llm_pipeline
 
@@ -44,10 +45,13 @@ class Pipeline:
 
     # The RAG pipeline [index, search, answer, evaluate]
 
-    def index(self, max_chunk_size: int = 2000):
-        indexing = IndexingPipeline(max_chunk_size)
-        indexing.simulate()
+    def index(self, max_chunk_size: int = 2000, mode: Literal["normal", "hybrid"] = "normal"):
+        if mode.lower() not in ("normal", "hybrid"):
+            raise ValueError(f"Invalid mode '{mode}'. Choose 'normal' or 'hybrid'.")
 
+        indexing = IndexingPipeline(max_chunk_size, mode)
+        indexing.simulate()
+    
 
     def search(self, query: str, k: int = 5):
         index_data = self.get_indexed_data()
@@ -71,16 +75,8 @@ class Pipeline:
 
 
     def answer_dataset(self, student_search_results_path: str, save_directory: str):
-        
-        start = time.perf_counter()
         llm_pipe = self.load_llm()
-        print("Model loading:", time.perf_counter() - start)
-
-        start = time.perf_counter()
         results = self.get_search_results(student_search_results_path)
-        print("Loading results:", time.perf_counter() - start)
-
-        start = time.perf_counter()
         answering_dataset = DatasetAnswer(
             student_search_results_path,
             results["search_results"],
@@ -89,7 +85,6 @@ class Pipeline:
             save_directory
         )
         answering_dataset.simulate()
-        print("Answering dataset:", time.perf_counter() - start)
 
 
     def evaluate(self, student_search_results_path: str, dataset_path: str):

@@ -12,7 +12,7 @@ clean:
 	find . -type d -name ".mypy_cache" -exec rm -rf {} +
 	find . -type f -name "*.pyc" -delete
 
-	find data/processed -type f -name "*.json" -delete
+	find data/processed -mindepth 1 -delete
 	find data/output -mindepth 1 -delete
 
 lint:

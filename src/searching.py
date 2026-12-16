@@ -17,22 +17,6 @@ class Searching:
               "what", "do", "does", "can", "i", "it", "for", "and", "or", "with"}
 
 
-    def tokenize(self, chunk: str) -> list[str]:
-        STOP_WORDS = {"the", "a", "an", "is", "are", "to", "of", "in", "how",
-              "what", "do", "does", "can", "i", "it", "for", "and", "or", "with"}
-
-        terms = re.findall(
-            r"[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*|[0-9]+(?:\.[0-9]+)?",
-            chunk.lower()
-        )
-
-        for piece in terms.copy():
-            if "." in piece or "_" in piece:
-                terms.extend(part for part in re.split(r"[._]", piece) if part)
-
-        return [t for t in terms if t not in STOP_WORDS]
-
-
     def term_in_document_score_bm25(
             self,
             tf: float,

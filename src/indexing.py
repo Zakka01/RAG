@@ -178,13 +178,17 @@ class CodeChunker:
 
 
 
+# class SemanticEmbeddings:
+#     def __init__(self):
+#         pass
 
 
 
 class IndexingPipeline:
     
-    def __init__(self, max_chunk_size):
+    def __init__(self, max_chunk_size, is_semantic):
         self.max_chunk_size = max_chunk_size
+        self.is_semantic = is_semantic
 
         self.root_dir = "data/raw/vllm-0.10.1"
         self.py_files = []
@@ -196,12 +200,13 @@ class IndexingPipeline:
         self.documents_statics = []
         self.global_statics = {}
 
-        self.filepath = "./data/processed/results_indexed_data.json"
+        self.filepath = "data/processed/results_indexed_data.json"
 
         self.IMPORT_RE = re.compile(
             r"^[ \t]*(?:from[ \t]+\S+[ \t]+)?import[ \t]+(?:\([^)]*\)|[^\n]*)",
             re.MULTILINE,
         )
+
 
     def load_files(self) -> None:
         for dir_path, dir_names, file_names in os.walk(self.root_dir):
@@ -269,19 +274,6 @@ class IndexingPipeline:
         self.global_statics["avg_docs_length"] = self.get_avg_doc_length()
 
 
-    def tokenize_chunk(self, text: str) -> list[str]:
-        terms = re.findall(
-            r"[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)* | [0-9]+(?:\.[0-9]+)?",
-            text.lower()
-        )
-
-        for piece in terms.copy():
-            if "." in piece or "_" in piece:
-                terms.extend(part for part in re.split(r"[._]", piece) if part)
-
-        return terms
-
-
     def save_data(self) -> None:
         data = {
             "global_statics": self.global_statics,
@@ -347,6 +339,10 @@ class IndexingPipeline:
 
             # save indexed data To /data/processed
             self.save_data()
+
+            # Bonus - Semantic Embedding
+            # if self.is_semantic:
+            #     semantic = SemanticEmbeddings(self.documents, self.max_chunk_size)
 
         except Exception as err:
             print(f"ERROR: {err}")
