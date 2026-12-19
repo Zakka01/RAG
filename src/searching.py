@@ -1,20 +1,26 @@
-import json, re, os
+import json, os, numpy as np
+from sklearn.metrics.pairwise import cosine_similarity
 from src.models.config import SearchParams,MinimalSource, MinimalSearchResults, StudentSearchResults, RagDataset
-from src.helpers import tokenize
+from src.helpers import tokenize, get_embedding_model, rrf_reranking
 
-class Searching:
+
+
+
+class LexicalSearch:
 
     def __init__(self, indexed_data: dict, query: str, top_k: int):
         self.config = SearchParams(query=query, top_k=top_k)
         self.indexed_data = indexed_data
 
-        self.k1 = 1.2
-        self.b = 0.75
+        self.k1 = 0.9
+        self.b = 0.5
 
         self.documents_scores = []
 
         self.STOP_WORDS = {"the", "a", "an", "is", "are", "to", "of", "in", "how",
-              "what", "do", "does", "can", "i", "it", "for", "and", "or", "with"}
+              "what", "do", "does", "can", "i", "it", "for", "and", "or", "with",
+              "which", "why", "when", "where", "who", "from", "by", "on", "at", "this", "that",
+              "be", "would", "should", "can", "use", "using", "also"}
 
 
     def term_in_document_score_bm25(
@@ -84,17 +90,71 @@ class Searching:
 
 
 
+
+
+
+
+class SemanticSearch:
+
+    def __init__(self, docs_embeddings: list, metadata_map: list[dict], query: str, k: int):
+        self.docs_embeddings = docs_embeddings
+        self.metadata_map = metadata_map
+        self.config = SearchParams(query=query, top_k=k)
+
+        self.model = get_embedding_model()
+
+
+    def ranking_documents(self, docs: list[dict]):
+        docs = sorted(docs, key=lambda doc: doc["score"], reverse=True)
+        top_docs = docs[:self.config.top_k]
+        filtered_top_docs = []
+
+        for doc in top_docs:
+            filtered_top_docs.append({
+                "file_path": doc["file_path"],
+                "first_character_index": doc["first_character_index"],
+                "last_character_index": doc["last_character_index"]
+            })
+
+        return filtered_top_docs
+
+
+    def simulate(self):
+        total_docs = []
+        query_vec = self.model.encode(self.config.query, show_progress_bar=False)
+        scores = cosine_similarity([query_vec], self.docs_embeddings)[0]
+
+        for i, score in enumerate(scores):
+            metadata = self.metadata_map[i]
+            total_docs.append({
+                "file_path": metadata["file_path"],
+                "first_character_index": metadata["first_character_index"],
+                "last_character_index": metadata["last_character_index"],
+                "score": float(score)
+            })
+
+        top_docs = self.ranking_documents(total_docs)
+        return top_docs
+
+
+
+
+
+
 class DatasetSearching:
 
-    def __init__(self, indexed_data: dict,
+    def __init__(self,
+                 indexed_data: dict,
                  dataset_path: str,
                  top_k: int,
-                 save_directory: str):
+                 save_directory: str,
+                 hybrid: str):
 
         self.indexed_data = indexed_data
         self.dataset_path = dataset_path
-        self.top_k = top_k
+        self.top_k = int(top_k)
         self.save_directory = save_directory
+        self.hybrid = hybrid
 
 
     def load_dataset(self) -> dict:
@@ -106,6 +166,18 @@ class DatasetSearching:
             exit(1)
 
         return dataset
+
+
+    def get_semantic_index(self):
+        try:
+
+            embeddings = np.load("data/processed/embeddings.npy")
+            with open("data/processed/metadata.json", "r") as f:
+                metadata_map = json.load(f)
+            return (embeddings, metadata_map)
+
+        except Exception as e:
+            print(f"ERROR: Issue while fetching data results - {e}")
 
 
     def save_results(self, final: dict) -> None:
@@ -121,6 +193,9 @@ class DatasetSearching:
     def simulate(self) -> None:
         try:
             self.documents_scores = []
+            # prevent loading the semantic indexed data inside the dataset loop
+            if self.hybrid == "true":
+                embeddings, metadata_map = self.get_semantic_index()
 
             dataset = self.load_dataset()
             rag_questions = dataset["rag_questions"]
@@ -132,8 +207,16 @@ class DatasetSearching:
                 question_id = query.question_id
                 question = query.question
 
-                search_engine = Searching(self.indexed_data, question, self.top_k)
-                top_docs = search_engine.simulate()
+                lexical_search = LexicalSearch(self.indexed_data, question, self.top_k)
+                lexical_top_docs = lexical_search.simulate()
+                top_docs = lexical_top_docs
+
+                # if hybrid search, apply semantic search and RRF for unified top k resukts
+                if self.hybrid == "true":
+                    semantic_search = SemanticSearch(embeddings, metadata_map, question, self.top_k)
+                    semantic_top_docs = semantic_search.simulate()
+                    reranked_docs = rrf_reranking(lexical_top_docs, semantic_top_docs)
+                    top_docs = reranked_docs[:self.top_k]
 
                 retrieved_srcs = []
                 for doc in top_docs:

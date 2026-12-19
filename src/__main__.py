@@ -6,4 +6,4 @@ if __name__ == "__main__":
         try:
                 fire.Fire(Pipeline)
         except Exception as e:
-                print(f"ERROR: Unexpected error {e}")
+                print(f"ERROR: {e}")

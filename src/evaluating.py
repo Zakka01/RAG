@@ -119,7 +119,8 @@ class Evaluate:
                     recalls[k].append(found / len(subject_sources))
 
             for k, lst in recalls.items():
-                print(k, ": ", sum(lst))
+                if k <= top_k:
+                    print(k, ": ", sum(lst))
 
         except Exception as e:
             print(f"ERROR: {e}")

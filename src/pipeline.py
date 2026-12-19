@@ -1,29 +1,40 @@
-import json, time
-from src.models.config import MinimalSearchResults
+import json, time, numpy as np
 from src.indexing import IndexingPipeline
-from src.searching import Searching
-from src.searching import DatasetSearching
+from src.searching import LexicalSearch, DatasetSearching, SemanticSearch
 from src.answering import SingleQueryAnswer
 from src.answering import DatasetAnswer
 from src.evaluating import Evaluate
-from typing import Literal
-
 from transformers import pipeline as llm_pipeline
+from src.helpers import rrf_reranking
 
 
 class Pipeline:
 
     def __init__(self):
-        self.indexed_data_file_path = "./data/processed/results_indexed_data.json"
+        pass
 
 
     def get_indexed_data(self) -> dict:
         try:
-            with open(self.indexed_data_file_path, "r", encoding="utf-8") as f:
+
+            with open("data/processed/indexed_data.json", "r", encoding="utf-8") as f:
                 return json.load(f)
+
         except Exception as e:
-            print(f"ERROR: Issue while fetching data from '{self.indexed_data_file_path}': {e}")
+            print(f"ERROR: Issue while loading indexed data : {e}")
             exit(1)
+
+
+    def get_semantic_index(self):
+        try:
+
+            embeddings = np.load("data/processed/embeddings.npy")
+            with open("data/processed/metadata.json", "r") as f:
+                metadata_map = json.load(f)
+            return (embeddings, metadata_map)
+
+        except Exception as e:
+            print(f"ERROR: Issue while fetching data results - {e}")
 
 
     def get_search_results(self, search_results_path: str) -> dict:
@@ -35,7 +46,7 @@ class Pipeline:
             print(f"ERROR: Issue while fetching search results - {e}")
 
 
-    def load_llm(self) -> None:
+    def load_llm(self) -> llm_pipeline:
         return llm_pipeline(
             "text-generation",
             model="Qwen/Qwen3-0.6B",
@@ -43,27 +54,58 @@ class Pipeline:
         )
 
 
+
+
     # The RAG pipeline [index, search, answer, evaluate]
 
-    def index(self, max_chunk_size: int = 2000, mode: Literal["normal", "hybrid"] = "normal"):
-        if mode.lower() not in ("normal", "hybrid"):
-            raise ValueError(f"Invalid mode '{mode}'. Choose 'normal' or 'hybrid'.")
+    def index(self, max_chunk_size: int = 2000, semantic: str = "False"):
+        semantic = semantic.lower()
+        if semantic not in ("false", "true"):
+            raise ValueError(f"Invalid parameter '{semantic}'. Choose 'False' or 'True'.")
 
-        indexing = IndexingPipeline(max_chunk_size, mode)
+        indexing = IndexingPipeline(max_chunk_size, semantic)
         indexing.simulate()
     
 
-    def search(self, query: str, k: int = 5):
+    def search(self, query: str, k: int = 5, hybrid: str = "False"):
+        hybrid = hybrid.lower()
+        k = int(k)
+        if hybrid not in ("false", "true"):
+            raise ValueError(f"Invalid parameter '{hybrid}'. Choose 'False' or 'True'.")
+
+        # Lexical mandatory search strategy
         index_data = self.get_indexed_data()
-        searching = Searching(index_data, query, k)
-        top_docs = searching.simulate()
+        lexical_search = LexicalSearch(index_data, query, k)
+        top_lexical_docs = lexical_search.simulate()
 
-        return top_docs
+        # Semantic Bonus search strategy
+        if hybrid == "true":
+            embeddings, metadata_map = self.get_semantic_index()
+            semantic_search = SemanticSearch(embeddings, metadata_map, query, k)
+            top_semantic_docs = semantic_search.simulate()     
+
+            reranked_docs = rrf_reranking(top_lexical_docs, top_semantic_docs)
+            return reranked_docs[:k]
+
+        return top_lexical_docs
 
 
-    def search_dataset(self, dataset_path: str, k: int, save_directory: str):
+
+    def search_dataset(self, dataset_path: str, k: int, save_directory: str, hybrid: str = "False"):
+        hybrid = hybrid.lower()
+        if hybrid not in ("false", "true"):
+            raise ValueError(f"Invalid parameter '{hybrid}'. Choose 'False' or 'True'.")
+
+        if not isinstance(save_directory, str):
+            raise ValueError("save_directory must be a string.")
+
+        if not save_directory.startswith("data/output/search_results/UnansweredQuestions"):
+            raise ValueError(
+                "save_directory must be inside data/output/search_results/UnansweredQuestions"
+            )
+
         index_data = self.get_indexed_data()
-        searching = DatasetSearching(index_data, dataset_path, k, save_directory)
+        searching = DatasetSearching(index_data, dataset_path, k, save_directory, hybrid)
         searching.simulate()
 
 
