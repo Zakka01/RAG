@@ -1,4 +1,4 @@
-import re, numpy as np, json
+import re
 from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 
@@ -6,7 +6,7 @@ IDENT_RE = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*|[0-9
 SPLIT_RE = re.compile(r"[._]")
 CAMEL_RE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")
 
-MODEL_NAME = "BAAI/bge-small-en-v1.5"
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def tokenize(text: str) -> list[str]:
@@ -28,7 +28,7 @@ def get_embedding_model() -> SentenceTransformer:
     return SentenceTransformer(MODEL_NAME)
 
 
-def rrf_reranking(top_lexical_docs, top_semantic_docs, lexical_weight: float = 2.0, semantic_weight: float = 1.0) -> list:
+def rrf_reranking(top_lexical_docs, top_semantic_docs, lexical_weight: float = 3.0, semantic_weight: float = 1.0) -> list:
     rrf_scores = {}
     for results, weight in [(top_semantic_docs, semantic_weight), (top_lexical_docs, lexical_weight)]:
         for rank, doc in enumerate(results, start=1):

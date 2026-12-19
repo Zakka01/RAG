@@ -201,6 +201,8 @@ class SemanticEmbeddings:
             json.dump(metadata, f, indent=2)
 
 
+
+
 class IndexingPipeline:
     
     def __init__(self, max_chunk_size, is_semantic):
@@ -258,11 +260,19 @@ class IndexingPipeline:
 
 
     def get_documents_statics(self, doc: Document, pieces: list[str]) -> None:
+        heading_terms = set()
+
+        for line in doc.page_content.splitlines():
+            if line.lstrip().startswith("#"):
+                for token in tokenize(line):
+                    heading_terms.add(token)
+
         self.documents_statics.append({
             "document": doc.page_content,
             "metadata": doc.metadata,
             "document_length": len(pieces),
-            "TF_each_word": self.get_term_frequency(pieces)
+            "TF_each_word": self.get_term_frequency(pieces),
+            "heading_terms": list(heading_terms),
         })
 
 

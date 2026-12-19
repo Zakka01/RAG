@@ -12,8 +12,8 @@ class LexicalSearch:
         self.config = SearchParams(query=query, top_k=top_k)
         self.indexed_data = indexed_data
 
-        self.k1 = 0.9
-        self.b = 0.5
+        self.k1 = 0.6
+        self.b = 0.8
 
         self.documents_scores = []
 
@@ -71,11 +71,23 @@ class LexicalSearch:
         avg_docs_length = global_statics.get("avg_docs_length", 0)
 
         for doc in documents_statics:
+
             total_doc_score = 0
+            file_name = os.path.splitext(os.path.basename(doc["metadata"]["file_path"]))[0]
+            file_terms = set(tokenize(file_name))
+            heading_terms = set(doc.get("heading_terms", []))
+
             for query_term in set(tokenized_query):
                 term_frequency = doc["TF_each_word"].get(query_term, 0)
                 idf = vocabs.get(query_term, {}).get("idf", 0)
-                total_doc_score += self.term_in_document_score_bm25(term_frequency, idf, avg_docs_length, doc["document_length"])
+
+                boost = 1.0
+                if query_term in file_terms:
+                    boost *= 1.5
+                if query_term in heading_terms:
+                    boost *= 1.2
+
+                total_doc_score += boost * self.term_in_document_score_bm25(term_frequency, idf, avg_docs_length, doc["document_length"])
 
             self.documents_scores.append({
                 "file_path": doc["metadata"]["file_path"],
@@ -121,7 +133,10 @@ class SemanticSearch:
 
     def simulate(self):
         total_docs = []
-        query_vec = self.model.encode(self.config.query, show_progress_bar=False)
+        query_vec = self.model.encode(
+            self.config.query,
+            show_progress_bar=False
+        )
         scores = cosine_similarity([query_vec], self.docs_embeddings)[0]
 
         for i, score in enumerate(scores):
