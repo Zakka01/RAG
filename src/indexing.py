@@ -1,9 +1,11 @@
-import math, re, json, os
+import math, re, json, os, numpy as np
 from collections import defaultdict
 from src.models.config import IndexConfig
 from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownTextSplitter, PythonCodeTextSplitter
-from src.helpers import tokenize
+from src.helpers import tokenize, get_embedding_model
+from sentence_transformers import SentenceTransformer
+
 
 
 
@@ -16,7 +18,7 @@ class MarkdownChunker:
 
         self.markdown_splitter: MarkdownTextSplitter = MarkdownTextSplitter(
             chunk_size=config.max_chunk_size,
-            chunk_overlap=0,
+            chunk_overlap=200,
             add_start_index=True
         )
 
@@ -93,7 +95,7 @@ class CodeChunker:
         self.documents: list = []
         self.code_splitter: PythonCodeTextSplitter = PythonCodeTextSplitter(
             chunk_size=self.config.max_chunk_size,
-            chunk_overlap = 0,
+            chunk_overlap = 200,
             add_start_index=True
         )
 
@@ -178,10 +180,25 @@ class CodeChunker:
 
 
 
-# class SemanticEmbeddings:
-#     def __init__(self):
-#         pass
+class SemanticEmbeddings:
 
+    def __init__(self, documents: list[Document]):
+        self.documents = documents
+        self.model = get_embedding_model()
+
+
+    def get_vectors(self):
+        embeddings = self.model.encode(
+            [doc.page_content for doc in self.documents],
+            batch_size=32,
+            show_progress_bar=True
+        )
+        np.save("data/processed/embeddings.npy", embeddings)
+
+        # also save the metadata , each embedding mapped with its metadata
+        metadata = [doc.metadata for doc in self.documents]
+        with open("data/processed/metadata.json", "w") as f:
+            json.dump(metadata, f, indent=2)
 
 
 class IndexingPipeline:
@@ -200,7 +217,7 @@ class IndexingPipeline:
         self.documents_statics = []
         self.global_statics = {}
 
-        self.filepath = "data/processed/results_indexed_data.json"
+        self.filepath = "data/processed/indexed_data.json"
 
         self.IMPORT_RE = re.compile(
             r"^[ \t]*(?:from[ \t]+\S+[ \t]+)?import[ \t]+(?:\([^)]*\)|[^\n]*)",
@@ -292,9 +309,6 @@ class IndexingPipeline:
             exit(1)
 
 
-        print("Ingestion complete! Indices saved under data/processed/")
-
-
     def simulate(self) -> None:
         try:
             config = IndexConfig(max_chunk_size=self.max_chunk_size)
@@ -341,8 +355,11 @@ class IndexingPipeline:
             self.save_data()
 
             # Bonus - Semantic Embedding
-            # if self.is_semantic:
-            #     semantic = SemanticEmbeddings(self.documents, self.max_chunk_size)
+            if self.is_semantic == "true":
+                semantic_embeddings = SemanticEmbeddings(self.documents)
+                semantic_embeddings.get_vectors()
+
+            print("Ingestion complete! Indices saved under data/processed/")
 
         except Exception as err:
             print(f"ERROR: {err}")
