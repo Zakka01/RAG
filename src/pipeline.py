@@ -109,11 +109,12 @@ class Pipeline:
         searching.simulate()
 
 
-    def answer(self, query: str, k: int = 5):
+    def answer(self, query: str, k: int = 5) -> str:
         llm_pipe = self.load_llm()
         search_results = self.search(query=query, k=k)
         answering = SingleQueryAnswer(k, llm_pipe)
-        answering.generate_answer(query, search_results)
+        answer = answering.generate_answer(query, search_results)
+        return answer
 
 
     def answer_dataset(self, student_search_results_path: str, save_directory: str):

@@ -89,7 +89,7 @@ class SingleQueryAnswer:
 
 class DatasetAnswer:
 
-    def __init__(self, student_search_results_path, search_results: list, k: int, llm,  save_directory: str):
+    def __init__(self, student_search_results_path, search_results: list, k: int, llm, save_directory: str):
         self.student_search_results_path = student_search_results_path
         self.search_results = search_results
         self.save_directory = save_directory
