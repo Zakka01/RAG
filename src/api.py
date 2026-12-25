@@ -9,7 +9,7 @@ pipeline = Pipeline()
 
 @app.get("/health")
 def health():
-    return {"status": "Perfectly Runnning"}
+    return {"status": "Runnning"}
 
 
 @app.post("/search")
