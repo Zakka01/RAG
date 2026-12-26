@@ -1,10 +1,23 @@
 from fastapi import FastAPI
-from src.models.web_models import UserSearchRequest, UserAnswerRequest
+from pydantic import BaseModel, Field
 from src.pipeline import Pipeline
 
 
 app = FastAPI()
 pipeline = Pipeline()
+
+
+class UserSearchRequest(BaseModel):
+    max_chunk_size: int
+    query: str = Field(...)
+    k: int = Field(default=5, ge=1, le=10)
+    hybrid: str = Field(default="false")
+
+
+class UserAnswerRequest(BaseModel):
+    query: str = Field(...)
+    k: int = Field(default=5, ge=1, le=10)
+
 
 
 @app.get("/health")
