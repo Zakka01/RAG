@@ -1,6 +1,6 @@
 import math, re, json, os, numpy as np
 from collections import defaultdict
-from src.models.config import IndexConfig
+from schemas.schemas import IndexConfig
 from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownTextSplitter, PythonCodeTextSplitter
 from src.helpers import tokenize, get_embedding_model

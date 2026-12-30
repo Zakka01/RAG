@@ -1,5 +1,5 @@
 import json
-from src.models.config import RagDataset, StudentSearchResults
+from schemas.schemas import RagDataset, StudentSearchResults
 
 
 

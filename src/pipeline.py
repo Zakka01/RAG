@@ -1,4 +1,4 @@
-import json, time, numpy as np
+import json, numpy as np
 from src.indexing import IndexingPipeline
 from src.searching import LexicalSearch, DatasetSearching, SemanticSearch
 from src.answering import SingleQueryAnswer
@@ -88,7 +88,6 @@ class Pipeline:
             return reranked_docs[:k]
 
         return top_lexical_docs
-
 
 
     def search_dataset(self, dataset_path: str, k: int, save_directory: str, hybrid: str = "False"):

@@ -1,6 +1,6 @@
 import json, os, numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from src.models.config import SearchParams,MinimalSource, MinimalSearchResults, StudentSearchResults, RagDataset
+from schemas.schemas import SearchParams,MinimalSource, MinimalSearchResults, StudentSearchResults, RagDataset
 from src.helpers import tokenize, get_embedding_model, rrf_reranking
 
 
