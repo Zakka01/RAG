@@ -1,7 +1,8 @@
 import json, os, numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from schemas.schemas import SearchParams,MinimalSource, MinimalSearchResults, StudentSearchResults, RagDataset
+from src.schemas.schemas import SearchParams,MinimalSource, MinimalSearchResults, StudentSearchResults, RagDataset
 from src.helpers import tokenize, get_embedding_model, rrf_reranking
+from tqdm import tqdm
 
 
 
@@ -218,7 +219,7 @@ class DatasetSearching:
             valid_dataset = RagDataset(rag_questions=rag_questions)
             dataset_search_results = []
 
-            for query in valid_dataset.rag_questions:
+            for query in tqdm(valid_dataset.rag_questions):
                 question_id = query.question_id
                 question = query.question
 

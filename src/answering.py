@@ -1,5 +1,5 @@
 import textwrap, os, json
-from schemas.schemas import MinimalAnswer, StudentSearchResultsAndAnswer
+from src.schemas.schemas import MinimalAnswer, StudentSearchResultsAndAnswer
 
 
 

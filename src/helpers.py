@@ -28,7 +28,10 @@ def get_embedding_model() -> SentenceTransformer:
     return SentenceTransformer(MODEL_NAME)
 
 
-def rrf_reranking(top_lexical_docs, top_semantic_docs, lexical_weight: float = 3.0, semantic_weight: float = 1.0) -> list:
+def rrf_reranking(top_lexical_docs,
+                  top_semantic_docs,
+                  lexical_weight: float = 3.0,
+                  semantic_weight: float = 1.0) -> list:
     rrf_scores = {}
     for results, weight in [(top_semantic_docs, semantic_weight), (top_lexical_docs, lexical_weight)]:
         for rank, doc in enumerate(results, start=1):

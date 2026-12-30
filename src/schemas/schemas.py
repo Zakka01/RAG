@@ -2,7 +2,7 @@ import uuid
 from pydantic import BaseModel, Field
 
 
-class IndexConfig(BaseModel):
+class IndexSchema(BaseModel):
     max_chunk_size: int = Field(default=2000, gt=0, le=2000)
 
 

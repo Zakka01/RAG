@@ -1,5 +1,5 @@
 import json
-from schemas.schemas import RagDataset, StudentSearchResults
+from src.schemas.schemas import RagDataset, StudentSearchResults
 
 
 
