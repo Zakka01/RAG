@@ -1,17 +1,22 @@
-import math, re, json, os, numpy as np
+import math
+import re
+import json
+import os
+import numpy as np
 from tqdm import tqdm
 from collections import defaultdict
 from src.schemas.schemas import IndexSchema
 from langchain_core.documents import Document
-from langchain_text_splitters import MarkdownTextSplitter, PythonCodeTextSplitter
+from langchain_text_splitters import MarkdownTextSplitter, \
+                                     PythonCodeTextSplitter
 from src.helpers import tokenize, get_embedding_model
-
+from sentence_transformers import SentenceTransformer
 
 
 class MarkdownChunker:
 
     def __init__(self, max_chunk_size: int, md_files: list) -> None:
-        self.max_chunk_size = max_chunk_size
+        self.max_chunk_size: int = max_chunk_size
         self.files: list = md_files
         self.documents: list = []
 
@@ -20,7 +25,6 @@ class MarkdownChunker:
             chunk_overlap=200,
             add_start_index=True
         )
-
 
     def prepare_documents(self) -> None:
         try:
@@ -33,8 +37,7 @@ class MarkdownChunker:
         except Exception as err:
             print(f"ERROR: {err}")
 
-
-    def split(self, file: str, content: str):
+    def split(self, file: str, content: str) -> None:
         try:
             documents = self.markdown_splitter.create_documents(
                 [content],
@@ -55,19 +58,17 @@ class MarkdownChunker:
             print(f"ERROR: {err}")
 
 
-
 class CodeChunker:
 
     def __init__(self, max_chunk_size: int, py_files: list) -> None:
-        self.max_chunk_size = max_chunk_size
+        self.max_chunk_size: int = max_chunk_size
         self.files: list = py_files
         self.documents: list = []
         self.code_splitter: PythonCodeTextSplitter = PythonCodeTextSplitter(
             chunk_size=self.max_chunk_size,
-            chunk_overlap = 200,
+            chunk_overlap=200,
             add_start_index=True
         )
-
 
     def prepare_documents(self) -> None:
         try:
@@ -80,8 +81,7 @@ class CodeChunker:
         except Exception as err:
             print(f"ERROR: {err}")
 
-
-    def split(self, file: str, content: str):
+    def split(self, file: str, content: str) -> None:
         try:
             documents = self.code_splitter.create_documents(
                 [content],
@@ -102,16 +102,13 @@ class CodeChunker:
             print(f"ERROR: {err}")
 
 
-
-
 class SemanticEmbeddings:
 
-    def __init__(self, documents: list[Document]):
-        self.documents = documents
-        self.model = get_embedding_model()
+    def __init__(self, documents: list[Document]) -> None:
+        self.documents: list[Document] = documents
+        self.model: SentenceTransformer = get_embedding_model()
 
-
-    def get_vectors(self):
+    def get_vectors(self) -> None:
         embeddings = self.model.encode(
             [doc.page_content for doc in self.documents],
             batch_size=32,
@@ -125,31 +122,28 @@ class SemanticEmbeddings:
             json.dump(metadata, f, indent=2)
 
 
-
-
 class IndexingPipeline:
-    
-    def __init__(self, max_chunk_size, is_semantic):
-        self.max_chunk_size = max_chunk_size
-        self.is_semantic = is_semantic
 
-        self.root_dir = "data/raw/vllm-0.10.1"
-        self.py_files = []
-        self.md_files = []
+    def __init__(self, max_chunk_size: int, is_semantic: str) -> None:
+        self.max_chunk_size: int = max_chunk_size
+        self.is_semantic: str = is_semantic
 
-        self.documents = []
+        self.root_dir: str = "data/raw/vllm-0.10.1"
+        self.py_files: list[str] = []
+        self.md_files: list[str] = []
 
-        self.vocab_statics = {}
-        self.documents_statics = []
-        self.global_statics = {}
+        self.documents: list[Document] = []
 
-        self.filepath = "data/processed/indexed_data.json"
+        self.vocab_statics: dict[str, dict] = {}
+        self.documents_statics: list[dict] = []
+        self.global_statics: dict[str, int | float] = {}
 
-        self.IMPORT_RE = re.compile(
+        self.filepath: str = "data/processed/indexed_data.json"
+
+        self.IMPORT_RE: re.Pattern[str] = re.compile(
             r"^[ \t]*(?:from[ \t]+\S+[ \t]+)?import[ \t]+(?:\([^)]*\)|[^\n]*)",
             re.MULTILINE,
         )
-
 
     def load_files(self) -> None:
         for dir_path, dir_names, file_names in os.walk(self.root_dir):
@@ -160,7 +154,6 @@ class IndexingPipeline:
 
                 elif file.endswith(".md"):
                     self.md_files.append(os.path.join(dir_path, file))
-
 
     def get_avg_doc_length(self) -> float | int:
         total_docs_length = 0
@@ -173,15 +166,13 @@ class IndexingPipeline:
 
         return round(total_docs_length / len(self.documents), 3)
 
-
-    def get_term_frequency(self, pieces) -> dict:
-        tf_dict = defaultdict(int)
+    def get_term_frequency(self, pieces: list[str]) -> dict[str, int]:
+        tf_dict: defaultdict[str, int] = defaultdict(int)
 
         for piece in pieces:
             tf_dict[piece] += 1
 
         return dict(tf_dict)
-
 
     def get_documents_statics(self, doc: Document, pieces: list[str]) -> None:
         heading_terms = set()
@@ -199,15 +190,13 @@ class IndexingPipeline:
             "heading_terms": list(heading_terms),
         })
 
-
     def calculate_document_frequency(self, pieces: list[str]) -> None:
         for piece in set(pieces):
             self.vocab_statics.setdefault(piece, {"df": 0})["df"] += 1
 
-
     def calculate_inverse_df(self, term: str) -> None:
-        """ 
-            IDF - Score that measures rarity 
+        """
+            IDF - Score that measures rarity
             How uncommon a word is across
             a whole collection of documents
         """
@@ -219,11 +208,9 @@ class IndexingPipeline:
         result = math.log(fraction)
         self.vocab_statics[term]["idf"] = result
 
-
     def get_global_length_statics(self) -> None:
         self.global_statics["total_number_of_docs"] = len(self.documents)
         self.global_statics["avg_docs_length"] = self.get_avg_doc_length()
-
 
     def save_data(self) -> None:
         data = {
@@ -242,15 +229,16 @@ class IndexingPipeline:
             print(f"ERROR: Issue while saving data to '{self.filepath}': {e}")
             exit(1)
 
-
     def simulate(self) -> None:
         try:
             config = IndexSchema(max_chunk_size=self.max_chunk_size)
 
             self.load_files()
 
-            markdown_chunker = MarkdownChunker(config.max_chunk_size, self.md_files)
-            code_chunker = CodeChunker(config.max_chunk_size, self.py_files)
+            markdown_chunker = MarkdownChunker(config.max_chunk_size,
+                                               self.md_files)
+            code_chunker = CodeChunker(config.max_chunk_size,
+                                       self.py_files)
 
             markdown_chunker.prepare_documents()
             code_chunker.prepare_documents()
@@ -260,9 +248,10 @@ class IndexingPipeline:
             )
 
             if not self.documents:
-                raise Exception("No Document to Index, Documents List is empty")
+                raise Exception("No Document to Index,\
+                                Documents List is empty")
 
-            #calculation statics for each doc
+            # calculation statics for each doc
             for doc in tqdm(self.documents):
 
                 # tokenize the chunk ( pieces )
@@ -274,7 +263,7 @@ class IndexingPipeline:
                 name = os.path.splitext(os.path.basename(filepath))[0]
                 pieces = tokenize(text) + tokenize(name)
 
-                # statics about each doc & terms frequency (TF) and document frequency 
+                # statics about each doc & (TF) & document frequency
                 self.get_documents_statics(doc, pieces)
                 self.calculate_document_frequency(pieces)
 
@@ -282,7 +271,7 @@ class IndexingPipeline:
             for term in self.vocab_statics:
                 self.calculate_inverse_df(term)
 
-            # docs length and average 
+            # docs length and average
             self.get_global_length_statics()
 
             # save indexed data To /data/processed

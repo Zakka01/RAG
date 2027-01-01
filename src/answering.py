@@ -1,18 +1,18 @@
-import textwrap, os, json
+import textwrap
+from typing import Any
+import os
+import json
 from tqdm import tqdm
 from src.schemas.schemas import MinimalAnswer, StudentSearchResultsAndAnswer
 
 
-
-
 class SingleQueryAnswer:
 
-    def __init__(self, k: int, llm):
-        self.k = k
-        self.llm = llm
+    def __init__(self, k: int, llm: Any) -> None:
+        self.k: int = k
+        self.llm: Any = llm
 
-
-    def get_chunks(self, search_results) -> list[dict]:
+    def get_chunks(self, search_results: list[dict]) -> list[dict]:
         sources = []
         for result in search_results:
             try:
@@ -24,13 +24,15 @@ class SingleQueryAnswer:
 
             sources.append({
                 "file": result["file_path"],
-                "text": content[result["first_character_index"]:result["last_character_index"]],
+                "text": content[
+                    result["first_character_index"]:result[
+                        "last_character_index"
+                    ]
+                ],
             })
         return sources
 
-
-
-    def build_prompt(self, query, search_results) -> str:
+    def build_prompt(self, query: str, search_results: list[dict]) -> str:
         sources = self.get_chunks(search_results)
 
         context = "\n\n".join(
@@ -44,26 +46,27 @@ class SingleQueryAnswer:
             Use ONLY the code excerpts provided.
             Keep identifiers and values exactly as written.
             Never invent anything.
-            If the excerpts do not contain the answer, reply exactly: {NO_ANSWER}
+            If the excerpts do not contain the answer, reply exactly:\
+            {NO_ANSWER}
             Answer in 1 to 3 short sentences.""")
-
 
         messages = [
             {"role": "system", "content": SYSTEM},
             {"role": "user",
-            "content": f"Code excerpts:\n{context}\n\nQuestion: {query}"},
+             "content": f"Code excerpts:\n{context}\n\nQuestion: {query}"},
         ]
 
-        return self.llm.tokenizer.apply_chat_template(
+        return self.llm.tokenizer.apply_chat_template(  # type: ignore
             messages,
             tokenize=False,
             add_generation_prompt=True,
             enable_thinking=False
         )
 
-
-
-    def generate_answer(self, query: str, search_results: list, max_new_tokens: int = 256) -> str:
+    def generate_answer(self,
+                        query: str,
+                        search_results: list,
+                        max_new_tokens: int = 256) -> str:
 
         if not query.strip():
             return "Please provide a question."
@@ -76,7 +79,7 @@ class SingleQueryAnswer:
 
         prompt = self.build_prompt(query, search_results)
 
-        output = self.llm(
+        output: list[dict[str, str]] = self.llm(
             prompt,
             max_new_tokens=max_new_tokens,
             do_sample=False,
@@ -87,19 +90,23 @@ class SingleQueryAnswer:
         return output[0]["generated_text"].strip()
 
 
-
-
 class DatasetAnswer:
 
-    def __init__(self, student_search_results_path, search_results: list, k: int, llm, save_directory: str):
-        self.student_search_results_path = student_search_results_path
-        self.search_results = search_results
-        self.save_directory = save_directory
-        self.llm = llm
-        self.k = k
+    def __init__(self,
+                 student_search_results_path: str,
+                 search_results: list,
+                 k: int,
+                 llm: Any,
+                 save_directory: str) -> None:
+        self.student_search_results_path: str = student_search_results_path
+        self.search_results: list = search_results
+        self.save_directory: str = save_directory
+        self.llm: Any = llm
+        self.k: int = k
 
-
-    def save_answers(self, validated_answers: StudentSearchResultsAndAnswer):
+    def save_answers(self,
+                     validated_answers: StudentSearchResultsAndAnswer
+                     ) -> None:
         clean_validated_answers = validated_answers.model_dump()
         try:
             os.makedirs(self.save_directory, exist_ok=True)
@@ -113,9 +120,7 @@ class DatasetAnswer:
         except Exception as e:
             print(f"ERROR: Issue while saving data to {file_path}. {e}")
 
-
-
-    def simulate(self):
+    def simulate(self) -> None:
         answer_engine = SingleQueryAnswer(0, self.llm)
         answer_results = []
 
@@ -124,7 +129,8 @@ class DatasetAnswer:
             question = result["question"]
             retrieved_sources = result["retrieved_sources"]
 
-            response = answer_engine.generate_answer(question, retrieved_sources)
+            response = answer_engine.generate_answer(question,
+                                                     retrieved_sources)
 
             answer_results.append(
                 MinimalAnswer(
@@ -141,6 +147,3 @@ class DatasetAnswer:
         )
 
         self.save_answers(validated_answers)
-            
-        
-        

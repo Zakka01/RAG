@@ -19,21 +19,20 @@ class UserAnswerRequest(BaseModel):
     k: int = Field(default=5, ge=1, le=10)
 
 
-
 @app.get("/health")
-def health():
+def health() -> dict[str, str]:
     return {"status": "Runnning"}
 
 
 @app.post("/search")
-def search(user_request: UserSearchRequest):
+def search(user_request: UserSearchRequest) -> dict[str, list[dict]]:
     try:
         pipeline.index(max_chunk_size=user_request.max_chunk_size,
-                    semantic=user_request.hybrid)
+                       semantic=user_request.hybrid)
 
-        top_docs =pipeline.search(query=user_request.query,
-                        k=user_request.k,
-                        hybrid=user_request.hybrid)
+        top_docs = pipeline.search(query=user_request.query,
+                                   k=user_request.k,
+                                   hybrid=user_request.hybrid)
     except Exception as e:
         print(f"ERROR: {e}")
 
@@ -41,10 +40,10 @@ def search(user_request: UserSearchRequest):
 
 
 @app.post("/answer")
-def answer(user_request: UserAnswerRequest):
+def answer(user_request: UserAnswerRequest) -> dict[str, str]:
     try:
         answer = pipeline.answer(query=user_request.query,
-                        k=user_request.k)
+                                 k=user_request.k)
     except Exception as e:
         print(f"ERROR: {e}")
 

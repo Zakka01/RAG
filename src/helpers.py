@@ -2,7 +2,11 @@ import re
 from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 
-IDENT_RE = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*|[0-9]+(?:\.[0-9]+)?")
+IDENT_RE = re.compile(
+    r"[a-zA-Z_][a-zA-Z0-9_]*"
+    r"(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*"
+    r"|[0-9]+(?:\.[0-9]+)?"
+)
 SPLIT_RE = re.compile(r"[._]")
 CAMEL_RE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")
 
@@ -29,8 +33,9 @@ def get_embedding_model() -> SentenceTransformer:
     return SentenceTransformer(MODEL_NAME)
 
 
-def rrf_reranking(top_lexical_docs, top_semantic_docs) -> list:
-    rrf_scores = {}
+def rrf_reranking(top_lexical_docs: list[dict],
+                  top_semantic_docs: list[dict]) -> list[dict]:
+    rrf_scores: dict = {}
     for results in (top_lexical_docs, top_semantic_docs):
         for rank, doc in enumerate(results, start=1):
             key = (
@@ -58,4 +63,3 @@ def rrf_reranking(top_lexical_docs, top_semantic_docs) -> list:
     ]
 
     return top_k_list
-
