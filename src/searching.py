@@ -10,8 +10,8 @@ from tqdm import tqdm
 class LexicalSearch:
 
     def __init__(self, indexed_data: dict, query: str, top_k: int):
-        self.config = SearchParams(query=query, top_k=top_k)
         self.indexed_data = indexed_data
+        self.config = SearchParams(query=query, top_k=top_k)
 
         self.k1 = 0.6
         self.b = 0.8
@@ -72,7 +72,6 @@ class LexicalSearch:
         avg_docs_length = global_statics.get("avg_docs_length", 0)
 
         for doc in documents_statics:
-
             total_doc_score = 0
             file_name = os.path.splitext(os.path.basename(doc["metadata"]["file_path"]))[0]
             file_terms = set(tokenize(file_name))

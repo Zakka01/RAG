@@ -23,10 +23,10 @@ class Evaluate:
 
 
     def get_data(self):
+
         # AnsweredQuestions Dataset
         rag_answered_questions = self.load_data(self.dataset_path).get("rag_questions")
         valid_rag_answered_questions = RagDataset(rag_questions=rag_answered_questions)
-
         if not valid_rag_answered_questions.rag_questions:
             print("ERROR: the ground-truth dataset is empty")
             return

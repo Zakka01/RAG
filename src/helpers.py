@@ -11,6 +11,7 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 def tokenize(text: str) -> list[str]:
     terms: list[str] = []
+
     for ident in IDENT_RE.findall(text):
         terms.append(ident.lower())
         parts = [p for p in SPLIT_RE.split(ident) if p]
@@ -28,19 +29,16 @@ def get_embedding_model() -> SentenceTransformer:
     return SentenceTransformer(MODEL_NAME)
 
 
-def rrf_reranking(top_lexical_docs,
-                  top_semantic_docs,
-                  lexical_weight: float = 3.0,
-                  semantic_weight: float = 1.0) -> list:
+def rrf_reranking(top_lexical_docs, top_semantic_docs) -> list:
     rrf_scores = {}
-    for results, weight in [(top_semantic_docs, semantic_weight), (top_lexical_docs, lexical_weight)]:
+    for results in (top_lexical_docs, top_semantic_docs):
         for rank, doc in enumerate(results, start=1):
             key = (
                 doc["file_path"],
                 doc["first_character_index"],
                 doc["last_character_index"]
             )
-            rrf_scores[key] = rrf_scores.get(key, 0) + weight / (60 + rank)
+            rrf_scores[key] = rrf_scores.get(key, 0) + 1 / (60 + rank)
 
     # sort based on rrf score
     ranked_docs = sorted(
@@ -60,6 +58,4 @@ def rrf_reranking(top_lexical_docs,
     ]
 
     return top_k_list
-
-
 

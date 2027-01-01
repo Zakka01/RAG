@@ -1,4 +1,5 @@
 import textwrap, os, json
+from tqdm import tqdm
 from src.schemas.schemas import MinimalAnswer, StudentSearchResultsAndAnswer
 
 
@@ -6,9 +7,9 @@ from src.schemas.schemas import MinimalAnswer, StudentSearchResultsAndAnswer
 
 class SingleQueryAnswer:
 
-    def __init__(self, k: int, llm_pipe):
+    def __init__(self, k: int, llm):
         self.k = k
-        self.llm_pipe = llm_pipe
+        self.llm = llm
 
 
     def get_chunks(self, search_results) -> list[dict]:
@@ -20,6 +21,7 @@ class SingleQueryAnswer:
             except (OSError, UnicodeDecodeError) as err:
                 print(f"ERROR: {err}")
                 continue
+
             sources.append({
                 "file": result["file_path"],
                 "text": content[result["first_character_index"]:result["last_character_index"]],
@@ -52,7 +54,7 @@ class SingleQueryAnswer:
             "content": f"Code excerpts:\n{context}\n\nQuestion: {query}"},
         ]
 
-        return self.llm_pipe.tokenizer.apply_chat_template(
+        return self.llm.tokenizer.apply_chat_template(
             messages,
             tokenize=False,
             add_generation_prompt=True,
@@ -74,7 +76,7 @@ class SingleQueryAnswer:
 
         prompt = self.build_prompt(query, search_results)
 
-        output = self.llm_pipe(
+        output = self.llm(
             prompt,
             max_new_tokens=max_new_tokens,
             do_sample=False,
@@ -110,8 +112,6 @@ class DatasetAnswer:
 
         except Exception as e:
             print(f"ERROR: Issue while saving data to {file_path}. {e}")
-        
-
 
 
 
@@ -119,7 +119,7 @@ class DatasetAnswer:
         answer_engine = SingleQueryAnswer(0, self.llm)
         answer_results = []
 
-        for result in self.search_results:
+        for result in tqdm(self.search_results):
             question_id = result["question_id"]
             question = result["question"]
             retrieved_sources = result["retrieved_sources"]
