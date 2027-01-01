@@ -48,6 +48,16 @@ uv run python -m src evaluate \
     --dataset_path data/datasets/AnsweredQuestions/dataset_code_public.json
 ```
 
+### 42 Network – Goinfre setup (optional)
+
+On 42 machines, the home directory has a small storage quota, and the dependencies (PyTorch) and models (Qwen3-0.6B, MiniLM) can exceed it. For evaluation, run:
+
+```bash
+make setup-goinfre
+```
+
+This installs the dependencies with the virtual environment, the `uv` cache, the Python install and the Hugging Face cache all under `/goinfre/$USER/rag-against-the-machine`, so the home-directory quota stays free.
+
 ## System architecture
 
 The pipeline has four stages, coordinated by `src/pipeline.py`:
