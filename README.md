@@ -6,6 +6,8 @@
 
 A Retrieval-Augmented Generation (RAG) system that answers questions about the **vLLM 0.10.1** codebase. It indexes the `.py` and `.md` files, retrieves the most relevant chunks for a question, and passes them to a local LLM (`Qwen/Qwen3-0.6B`), which writes a short answer grounded in those chunks. Retrieval quality is measured with recall@k against ground-truth datasets.
 
+
+
 ## Instructions
 
 **Requirements:** Python ≥ 3.10, [`uv`](https://docs.astral.sh/uv/), and the vLLM source tree in `data/raw/vllm-0.10.1/`.
@@ -28,6 +30,8 @@ make clean                 # remove caches, indices and outputs
 
 API: `uv run uvicorn src.api:app` exposes `GET /health`, `POST /search` and `POST /answer`.
 
+
+
 ## Example usage
 
 ```bash
@@ -48,6 +52,8 @@ uv run python -m src evaluate \
     --dataset_path data/datasets/AnsweredQuestions/dataset_code_public.json
 ```
 
+
+
 ### 42 Network – Goinfre setup (optional)
 
 On 42 machines, the home directory has a small storage quota, and the dependencies (PyTorch) and models (Qwen3-0.6B, MiniLM) can exceed it. For evaluation, run:
@@ -57,6 +63,8 @@ make setup-goinfre
 ```
 
 This installs the dependencies with the virtual environment, the `uv` cache, the Python install and the Hugging Face cache all under `/goinfre/$USER/rag-against-the-machine`, so the home-directory quota stays free.
+
+
 
 ## System architecture
 
@@ -69,6 +77,8 @@ The pipeline has four stages, coordinated by `src/pipeline.py`:
 
 Shared helpers (tokenizer, embedding model, RRF) are in `src/helpers.py`. Pydantic schemas are in `src/schemas/schemas.py`. The CLI is `src/__main__.py` (built with `fire`), and the API is `src/api.py` (FastAPI).
 
+
+
 ## Chunking strategy
 
 - `.py` files use LangChain's `PythonCodeTextSplitter`, which splits on `class` and `def` boundaries first.
@@ -77,11 +87,15 @@ Shared helpers (tokenizer, embedding model, RRF) are in `src/helpers.py`. Pydant
 - Each chunk stores its exact character offsets in its source file, so search results are spans rather than copied text.
 - The vLLM tree produces about 14,500 chunks.
 
+
+
 ## Retrieval method
 
 - **Tokenization:** a code-aware tokenizer keeps each full identifier and also splits it on `.`, `_` and CamelCase. For example, `CacheConfig` gives `cacheconfig`, `cache` and `config`. Python `import` lines are dropped, and file-name tokens are added to every chunk from that file.
 - **Ranking:** BM25 with `k1 = 0.6` and `b = 0.8`. Stop words are removed from the query. A term's score is boosted ×1.5 if it appears in the file name and ×1.2 if it appears in a Markdown heading.
 - **Hybrid (optional):** `all-MiniLM-L6-v2` cosine similarity, fused with the BM25 ranking by Reciprocal Rank Fusion: `Σ 1 / (60 + rank)`.
+
+
 
 ## Performance analysis
 
@@ -96,12 +110,16 @@ A retrieved span counts as a hit if it is in the same file as a ground-truth sou
 
 BM25 performs best. Questions about code usually contain exact identifiers, and a general-purpose embedding model adds noise rather than useful matches. Lexical indexing takes about 10 s, and lexical + semantic indexing about 1 min (Apple Silicon, CPU).
 
+
+
 ## Design decisions
 
 - BM25 is implemented from scratch, which gives full control over tokenization and boosting. All statistics are precomputed at index time.
 - Search returns spans instead of copied text. The output files stay small, and the LLM sees exactly the original source.
 - Pydantic validates all dataset, search and answer files.
 - The LLM is small and local, with greedy decoding for reproducible answers. A strict prompt tells it to use only the provided excerpts and to answer "I don't know" otherwise.
+
+
 
 ## Challenges faced
 
@@ -111,6 +129,8 @@ BM25 performs best. Questions about code usually contain exact identifiers, and 
 - **Long boilerplate chunks ranked too high.** Fixed by tuning `k1` and `b`.
 - **Definitions were split across chunks.** Fixed by using language-aware splitters with overlap.
 - **The LLM hallucinated answers.** Reduced with a strict system prompt, labeled sources and greedy decoding.
+
+
 
 ## Resources
 
